@@ -1,8 +1,11 @@
 package com.alfa.api.sdk.sample.app.crypto
 
 import com.alfa.api.sdk.sample.app.ParentIntegrationTest
+import org.bouncycastle.cms.CMSProcessableByteArray
+import org.bouncycastle.cms.CMSSignedDataGenerator
 import org.junit.jupiter.api.Test
 import org.springframework.http.MediaType
+import java.util.Base64
 
 class CmsSignatureTest : ParentIntegrationTest() {
     @Test
@@ -88,6 +91,36 @@ class CmsSignatureTest : ParentIntegrationTest() {
             .contentType(MediaType.APPLICATION_OCTET_STREAM)
             .header("signature", signature)
             .body("changed content")
+            .exchange()
+            .expectStatus().isOk
+            .expectBody(String::class.java)
+            .isEqualTo("false")
+    }
+
+    @Test
+    fun rejectsCmsContainersWithoutSigners() {
+        val data = "payment: 100 RUB".toByteArray()
+        val emptyAttached = CMSSignedDataGenerator()
+            .generate(CMSProcessableByteArray(data), true)
+            .encoded
+        val emptyDetached = CMSSignedDataGenerator()
+            .generate(CMSProcessableByteArray(data), false)
+            .encoded
+
+        testClient.post()
+            .uri("/sdk/crypto/verify/rsa/attached/cms")
+            .contentType(MediaType.APPLICATION_OCTET_STREAM)
+            .body(Base64.getEncoder().encodeToString(emptyAttached))
+            .exchange()
+            .expectStatus().isOk
+            .expectBody(String::class.java)
+            .isEqualTo("false")
+
+        testClient.post()
+            .uri("/sdk/crypto/verify/rsa/detached/cms")
+            .contentType(MediaType.APPLICATION_OCTET_STREAM)
+            .header("signature", Base64.getEncoder().encodeToString(emptyDetached))
+            .body(data)
             .exchange()
             .expectStatus().isOk
             .expectBody(String::class.java)

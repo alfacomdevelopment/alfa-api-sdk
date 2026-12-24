@@ -4,7 +4,6 @@ import com.alfa.api.sdk.crypto.AbstractSignatureService;
 import com.alfa.api.sdk.crypto.XmlSignatureService;
 import com.alfa.api.sdk.crypto.exceptions.CryptoRuntimeException;
 import com.alfa.api.sdk.crypto.model.KeyStoreParameters;
-import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.w3c.dom.Document;
 import org.w3c.dom.NodeList;
@@ -12,13 +11,7 @@ import org.xml.sax.InputSource;
 import org.xml.sax.SAXException;
 
 import javax.xml.XMLConstants;
-import javax.xml.crypto.AlgorithmMethod;
-import javax.xml.crypto.KeySelector;
-import javax.xml.crypto.KeySelectorException;
-import javax.xml.crypto.KeySelectorResult;
 import javax.xml.crypto.MarshalException;
-import javax.xml.crypto.XMLCryptoContext;
-import javax.xml.crypto.XMLStructure;
 import javax.xml.crypto.dsig.CanonicalizationMethod;
 import javax.xml.crypto.dsig.DigestMethod;
 import javax.xml.crypto.dsig.Reference;
@@ -45,9 +38,7 @@ import java.io.IOException;
 import java.io.StringReader;
 import java.io.StringWriter;
 import java.security.InvalidAlgorithmParameterException;
-import java.security.Key;
 import java.security.NoSuchAlgorithmException;
-import java.security.PublicKey;
 import java.security.cert.X509Certificate;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -85,7 +76,7 @@ public class XmlSignatureServiceImpl extends AbstractSignatureService implements
                 return false;
             }
 
-            DOMValidateContext validateContext = new DOMValidateContext(new X509KeySelector(), nodeList.item(0));
+            DOMValidateContext validateContext = new DOMValidateContext(certificate.getPublicKey(), nodeList.item(0));
             validateContext.setProperty("org.jcp.xml.dsig.secureValidation", Boolean.TRUE);
             XMLSignatureFactory xmlSignatureFactory = XMLSignatureFactory.getInstance("DOM");
             XMLSignature signature = xmlSignatureFactory.unmarshalXMLSignature(validateContext);
@@ -151,32 +142,4 @@ public class XmlSignatureServiceImpl extends AbstractSignatureService implements
         return documentBuilderFactory.newDocumentBuilder().parse(new InputSource(new StringReader(data)));
     }
 
-    static class X509KeySelector extends KeySelector {
-        public KeySelectorResult select(KeyInfo keyInfo, KeySelector.Purpose purpose, AlgorithmMethod method, XMLCryptoContext context)
-                throws KeySelectorException {
-            for (XMLStructure xmlStructure : keyInfo.getContent()) {
-                if (!(xmlStructure instanceof X509Data))
-                    continue;
-                X509Data x509Data = (X509Data) xmlStructure;
-                for (Object certObject : x509Data.getContent()) {
-                    if (!(certObject instanceof X509Certificate))
-                        continue;
-                    X509Certificate cert = (X509Certificate) certObject;
-                    PublicKey key = cert.getPublicKey();
-                    return new SimpleKeySelectorResult(key);
-                }
-            }
-            throw new KeySelectorException("No key found!");
-        }
-    }
-
-    @Getter
-    static class SimpleKeySelectorResult implements KeySelectorResult {
-        private final Key key;
-
-        public SimpleKeySelectorResult(Key key) {
-            this.key = key;
-        }
-
-    }
 }

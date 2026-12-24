@@ -5,7 +5,6 @@ import com.alfa.api.sdk.crypto.CmsSignatureService;
 import com.alfa.api.sdk.crypto.exceptions.CryptoRuntimeException;
 import com.alfa.api.sdk.crypto.model.KeyStoreParameters;
 import lombok.extern.slf4j.Slf4j;
-import org.bouncycastle.cert.X509CertificateHolder;
 import org.bouncycastle.cert.jcajce.JcaCertStore;
 import org.bouncycastle.cms.CMSException;
 import org.bouncycastle.cms.CMSProcessableByteArray;
@@ -21,11 +20,8 @@ import org.bouncycastle.operator.OperatorCreationException;
 import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder;
 import org.bouncycastle.operator.jcajce.JcaDigestCalculatorProviderBuilder;
 
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.security.cert.CertificateEncodingException;
-import java.security.cert.CertificateException;
-import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
 import java.util.Collection;
 import java.util.Collections;
@@ -96,12 +92,17 @@ public class CmsSignatureServiceImpl extends AbstractSignatureService implements
         try {
             CMSSignedData signedData = getSignedData(data, signature, isDetached);
             SignerInformationStore signerInfoStore = signedData.getSignerInfos();
-            for (SignerInformation signer : signerInfoStore.getSigners()) {
-                Collection<X509CertificateHolder> certs = signedData.getCertificates().getMatches(signer.getSID());
-                if (!tryToVerifyByContainerCerts(signer, certs) && !tryToVerifyByProvidedCert(signer)) return false;
+            Collection<SignerInformation> signers = signerInfoStore.getSigners();
+            if (signers.isEmpty()) {
+                return false;
+            }
+            for (SignerInformation signer : signers) {
+                if (!tryToVerifyByProvidedCert(signer)) {
+                    return false;
+                }
             }
             return true;
-        } catch (IOException | CMSException | CertificateException | OperatorCreationException e) {
+        } catch (CMSException | OperatorCreationException e) {
             log.warn("CMS signature verification failed: {}", e.getMessage());
             return false;
         }
@@ -126,18 +127,6 @@ public class CmsSignatureServiceImpl extends AbstractSignatureService implements
 
     private boolean tryToVerifyByProvidedCert(SignerInformation signer) throws CMSException, OperatorCreationException {
         return signer.verify(new JcaSimpleSignerInfoVerifierBuilder().setProvider(BouncyCastleProvider.PROVIDER_NAME).build(certificate));
-    }
-
-    private boolean tryToVerifyByContainerCerts(SignerInformation signer, Collection<X509CertificateHolder> certs) throws CertificateException, IOException, CMSException, OperatorCreationException {
-        for (X509CertificateHolder certHolder : certs) {
-            CertificateFactory certFactory = CertificateFactory.getInstance("X.509");
-            X509Certificate cert = (X509Certificate) certFactory.generateCertificate(new ByteArrayInputStream(certHolder.getEncoded()));
-
-            if (signer.verify(new JcaSimpleSignerInfoVerifierBuilder().setProvider(BouncyCastleProvider.PROVIDER_NAME).build(cert))) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private CMSSignedData getSignedData(byte[] data, byte[] signature, boolean isDetached) throws CMSException {

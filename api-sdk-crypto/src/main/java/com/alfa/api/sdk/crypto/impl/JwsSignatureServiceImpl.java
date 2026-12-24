@@ -56,7 +56,11 @@ public class JwsSignatureServiceImpl extends AbstractSignatureService implements
 
     @Override
     public boolean verifyDetached(String data, String jwsWithoutData) {
-        return verifyAttached(jwsWithoutData.replaceFirst("\\.\\.", String.format(".%s.", Base64URL.encode(data))));
+        String[] parts = jwsWithoutData.split("\\.", -1);
+        if (parts.length != 3 || parts[0].isEmpty() || !parts[1].isEmpty() || parts[2].isEmpty()) {
+            return false;
+        }
+        return verifyAttached(parts[0] + "." + Base64URL.encode(data) + "." + parts[2]);
     }
 
     @Override
