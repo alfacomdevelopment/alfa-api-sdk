@@ -1,6 +1,6 @@
 [versions]
 # Plugins
-kotlin = "2.5.0"
+kotlin = "2.4.21"
 spring-boot = "4.2.0"
 freefair-lombok = "9.8.3"
 openapi-generator = "7.28.0"
