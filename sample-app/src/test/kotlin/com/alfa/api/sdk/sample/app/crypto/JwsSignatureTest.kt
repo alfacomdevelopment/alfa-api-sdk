@@ -93,4 +93,31 @@ class JwsSignatureTest : ParentIntegrationTest() {
             .expectBody(String::class.java)
             .isEqualTo("false")
     }
+
+    @Test
+    fun rejectsAttachedJwsWhenVerifyingDetachedData() {
+        val signedData = "{\"amount\":100,\"to\":\"LEGIT\"}"
+        val forgedData = "{\"amount\":999999,\"to\":\"ATTACKER\"}"
+        val attachedJws = testClient.post()
+            .uri { uriBuilder ->
+                uriBuilder.path("/sdk/crypto/sign/rsa/jws").queryParam("attached", "true").build()
+            }
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(signedData)
+            .exchange()
+            .expectStatus().isOk
+            .expectBody(String::class.java)
+            .returnResult()
+            .responseBody ?: error("Empty response")
+
+        testClient.post()
+            .uri("/sdk/crypto/verify/rsa/detached/jws")
+            .contentType(MediaType.APPLICATION_JSON)
+            .header("jwsWithoutData", attachedJws)
+            .body(forgedData)
+            .exchange()
+            .expectStatus().isOk
+            .expectBody(String::class.java)
+            .isEqualTo("false")
+    }
 }
